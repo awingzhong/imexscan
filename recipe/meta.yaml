@@ -1,5 +1,5 @@
 {% set name = "imexscan" %}
-{% set version = "0.1.0" %}
+{% set version = "0.2.0" %}
 {% set owner = "awingzhong" %}
 
 package:
@@ -8,6 +8,8 @@ package:
 
 source:
   url: https://github.com/{{ owner }}/{{ name }}/archive/refs/tags/v{{ version }}.tar.gz
+  # TODO: recompute sha256 from the v0.2.0 tag tarball after tagging + pushing
+  # (value below is the old v0.1.0 tarball checksum and is stale).
   sha256: 6f52cc7e5f9131d7e8d21fab226a06c011fcacbcb287bdb2406b543b6d77c51b
 
 build:
@@ -28,6 +30,7 @@ requirements:
     - python >=3.9
     - prodigal
     - hmmer
+    - diamond
 
 test:
   imports:
@@ -35,13 +38,13 @@ test:
   commands:
     - imexscan --version
     - imexscan run --help
-    - imexscan dif --help
+    - imexscan install-db --help
 
 about:
   home: https://github.com/{{ owner }}/{{ name }}
   license: MIT
   license_file: LICENSE
-  summary: Mining filamentous (Inovirus) prophages and their pHVR regions from bacterial genomes
+  summary: Mining non-tailed prophages (Inovirus + double jelly-roll) and their pHVR regions from bacterial genomes
   dev_url: https://github.com/{{ owner }}/{{ name }}
 
 extra:

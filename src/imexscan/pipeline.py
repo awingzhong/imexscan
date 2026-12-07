@@ -1,5 +1,6 @@
 """End-to-end orchestration: prodigal -> dif scan + hmmsearch -> extraction -> tables."""
 
+import datetime
 import glob
 import gzip
 import os
@@ -10,12 +11,18 @@ import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
+from . import __version__
+from . import annotation as annotation_mod
 from . import dif as dif_mod
 from . import extract as extract_mod
 from . import tables as tables_mod
 
 GENOME_EXTS = (".fa", ".fasta", ".fna")
-DEFAULT_HMM_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "Vibrio_Inovirus")
+_HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_HMM_DIRS = [
+    os.path.join(_HERE, "data", "Vibrio_Inovirus"),
+    os.path.join(_HERE, "data", "Vibrio_DJR"),
+]
 PRODIGAL_ATTEMPTS = 3
 
 
@@ -93,7 +100,7 @@ def run_prodigal(binary, fna, stem, prodigal_dir):
 
 
 def run_dif(fna, stem, dif_dir):
-    out = os.path.join(dif_dir, f"{stem}-find_Vibrio_dif_motif-output.csv")
+    out = os.path.join(dif_dir, f"{stem}.dif.csv")
     if os.path.exists(out):
         return False
     dif_mod.write_csv(dif_mod.scan(fna), out)
@@ -117,7 +124,7 @@ def run_hmmsearch(binary, faa, stem, dom_dir, hmm_files, evalue):
 
 def _process_genome(job):
     stem, fna = job["genome"]
-    prodigal_dir, dom_dir, dif_dir, seq_dir = job["dirs"]
+    prodigal_dir, dom_dir, dif_dir, results_root = job["dirs"]
     try:
         run_prodigal(job["prodigal"], fna, stem, prodigal_dir)
         if not job["skip_dif"]:
@@ -127,33 +134,56 @@ def _process_genome(job):
             run_hmmsearch(job["hmmsearch"], faa, stem, dom_dir,
                           job["hmm_files"], job["evalue"])
         rows = extract_mod.extract_genome(stem, fna, prodigal_dir, dom_dir,
-                                          dif_dir, seq_dir, job["min_hallmark"])
+                                          dif_dir, results_root, job["min_hallmark"],
+                                          job["include_int"])
         return stem, rows, None
     except Exception as exc:
         return stem, [], f"{type(exc).__name__}: {exc}"
 
 
-def run(input_dir, out_dir, threads=4, hmm_dir=None, min_hallmark=4, evalue="1e-5",
-        skip_dif=False, prodigal="prodigal", hmmsearch="hmmsearch"):
+def run(input_dir, out_dir, threads=4, hmm_dirs=None, min_hallmark=4, evalue="1e-5",
+        skip_dif=False, include_int=False, prodigal="prodigal", hmmsearch="hmmsearch",
+        prefix="imexscan", db_dir=None, diamond="diamond",
+        skip_phvr_annotation=False):
     genomes = find_genomes(input_dir)
     if not genomes:
         raise SystemExit(f"Error: no genome files (*.fa/*.fasta/*.fna[.gz]) in {input_dir}")
 
-    hmm_dir = hmm_dir or DEFAULT_HMM_DIR
-    hmm_files = sorted(glob.glob(os.path.join(hmm_dir, "*.hmm")))
-    if not hmm_files:
-        raise SystemExit(f"Error: no .hmm files in {hmm_dir}")
+    hmm_dirs = hmm_dirs or DEFAULT_HMM_DIRS
+    hmm_files = []
+    for d in hmm_dirs:
+        files = sorted(glob.glob(os.path.join(d, "*.hmm")))
+        if not files:
+            raise SystemExit(f"Error: no .hmm files in {d}")
+        hmm_files.extend(files)
 
-    prodigal_dir = os.path.join(out_dir, "prodigal")
-    dom_dir = os.path.join(out_dir, "dom")
-    dif_dir = os.path.join(out_dir, "dif")
-    seq_dir = os.path.join(out_dir, "results", "FPphi")
-    table_dir = os.path.join(out_dir, "tables")
-    for d in (prodigal_dir, dom_dir, dif_dir, seq_dir, table_dir):
+    tmp_dir = os.path.join(out_dir, "tmp")
+    prodigal_dir = os.path.join(tmp_dir, "prodigal")
+    dom_dir = os.path.join(tmp_dir, "dom")
+    dif_dir = os.path.join(tmp_dir, "dif")
+    results_root = os.path.join(out_dir, "sequences")
+    for d in (prodigal_dir, dom_dir, dif_dir, results_root):
         os.makedirs(d, exist_ok=True)
 
-    jobs = [{"genome": g, "dirs": (prodigal_dir, dom_dir, dif_dir, seq_dir),
+    table_prefix = prefix
+
+    start_time = datetime.datetime.now()
+    logf = open(os.path.join(out_dir, "run.log"), "w")
+    logf.write("IMEXscan run log\n")
+    logf.write(f"version: {__version__}\n")
+    logf.write(f"start: {start_time:%Y-%m-%d %H:%M:%S}\n")
+    logf.write(f"input: {input_dir}\n")
+    logf.write(f"output: {out_dir}\n")
+    logf.write(f"genomes: {len(genomes)}\n")
+    logf.write(f"threads: {threads}\n")
+    logf.write(f"marker HMMs: {len(hmm_files)}\n")
+    logf.write(f"min_hallmark: {min_hallmark}\n")
+    logf.write(f"evalue: {evalue}\n")
+    logf.write(f"include_int: {include_int}\n\n")
+
+    jobs = [{"genome": g, "dirs": (prodigal_dir, dom_dir, dif_dir, results_root),
              "hmm_files": hmm_files, "evalue": evalue, "min_hallmark": min_hallmark,
+             "include_int": include_int,
              "skip_dif": skip_dif, "prodigal": prodigal, "hmmsearch": hmmsearch}
             for g in genomes]
 
@@ -167,91 +197,61 @@ def run(input_dir, out_dir, threads=4, hmm_dir=None, min_hallmark=4, evalue="1e-
             by_stem[stem] = rows
             if err:
                 n_fail += 1
-                print(f"[{i}/{len(jobs)}] {stem}: FAILED ({err})",
-                      file=sys.stderr, flush=True)
+                msg = f"[{i}/{len(jobs)}] {stem}: FAILED ({err})"
+                print(msg, file=sys.stderr, flush=True)
+                logf.write(msg + "\n")
             else:
-                print(f"[{i}/{len(jobs)}] {stem}: {len(rows)} prophages", flush=True)
+                n_imex = sum(1 for r in rows if r[3] == "yes")
+                msg = f"[{i}/{len(jobs)}] {stem}: {n_imex} IMEX"
+                if include_int and n_imex < len(rows):
+                    msg += f" (+{len(rows) - n_imex} int-DJR)"
+                print(msg, flush=True)
+                logf.write(msg + "\n")
 
     rows = [r for stem, _ in genomes for r in by_stem.get(stem, [])]
 
     print("Merging tables ...")
-    tables_mod.merge_summary(rows, table_dir)
-    tables_mod.expand_genes(table_dir, prodigal_dir, dom_dir, dict(genomes))
-    tables_mod.extract_phvr(table_dir)
+    tables_mod.merge_summary(rows, out_dir, table_prefix)
+    tables_mod.detect_tandem_arrays(os.path.join(out_dir, f"{table_prefix}_summary.tsv"),
+                                    os.path.join(out_dir, f"{table_prefix}_tandem_arrays.tsv"))
+    tables_mod.expand_genes(out_dir, prodigal_dir, dom_dir, dict(genomes), table_prefix)
+    tables_mod.extract_phvr(out_dir, table_prefix)
+
+    if not skip_phvr_annotation:
+        _run_phvr_annotation(out_dir, table_prefix, db_dir, diamond, hmmsearch)
+
+    end_time = datetime.datetime.now()
+    n_imex_total = sum(1 for r in rows if r[3] == "yes")
+    logf.write(f"\n--- summary ---\n")
+    logf.write(f"IMEX: {n_imex_total}\n")
+    if include_int:
+        logf.write(f"int-DJR (non-IMEX): {len(rows) - n_imex_total}\n")
+    logf.write(f"failed genomes: {n_fail}\n")
+    logf.write(f"end: {end_time:%Y-%m-%d %H:%M:%S}\n")
+    logf.write(f"duration: {(end_time - start_time).total_seconds():.1f}s\n")
+    logf.close()
 
     if n_fail:
         print(f"WARNING: {n_fail} genome(s) failed; see messages above", file=sys.stderr)
-    print(f"Done. {len(rows)} filamentous prophages -> {out_dir}")
+    print(f"Done. {n_imex_total} IMEX -> {out_dir}")
 
 
-def _split_faa(faa, chunk_dir, chunk_size):
-    os.makedirs(chunk_dir, exist_ok=True)
-    chunks, n, fh = [], 0, None
-    try:
-        with open(faa) as src:
-            for line in src:
-                if line.startswith(">"):
-                    n += 1
-                    if (n - 1) % chunk_size == 0:
-                        if fh:
-                            fh.close()
-                        path = os.path.join(chunk_dir,
-                                            f"chunk_{(n - 1) // chunk_size + 1:04d}.faa")
-                        chunks.append(path)
-                        fh = open(path, "w")
-                if fh:
-                    fh.write(line)
-    finally:
-        if fh:
-            fh.close()
-    return chunks
-
-
-def _merge_defense_tables(out_dir):
-    merged = []
-    for kind in ("hmmer", "genes", "systems"):
-        parts = sorted(glob.glob(os.path.join(out_dir, "**",
-                                              f"*_defense_finder_{kind}.tsv"),
-                                 recursive=True))
-        if not parts:
-            continue
-        dest = os.path.join(out_dir, f"defense_finder_{kind}.tsv")
-        with open(dest, "w") as fo:
-            with open(parts[0]) as fi:
-                fo.write(fi.readline())
-            for p in parts:
-                with open(p) as fi:
-                    fi.readline()
-                    shutil.copyfileobj(fi, fo)
-        merged.append(os.path.basename(dest))
-    return merged
-
-
-def run_defense(input_dir, out_dir, threads=8, chunk_size=5000):
-    faa = os.path.join(input_dir, "tables", "FPphi_pHVR.faa")
-    if not os.path.exists(faa):
-        raise SystemExit(f"Error: {faa} not found (run `imexscan run` first)")
-    exe = shutil.which("defense-finder")
-    if not exe:
-        raise SystemExit("Error: defense-finder not found in PATH.\n"
-                         "Install it with: conda install -c bioconda defensefinder")
-
-    chunks = _split_faa(faa, os.path.join(out_dir, "chunks"), chunk_size)
-    print(f"DefenseFinder: {len(chunks)} chunk(s) from {faa}")
-    for chunk in chunks:
-        name = os.path.splitext(os.path.basename(chunk))[0]
-        cdir = os.path.join(out_dir, name)
-        if os.path.exists(cdir):
-            continue
-        print(f"  {name} ...", flush=True)
-        proc = subprocess.run([exe, "run", "-w", str(threads), "-a", "-o", cdir, chunk],
-                              capture_output=True, text=True)
-        if proc.returncode != 0:
-            raise SystemExit(f"defense-finder failed on {name}: "
-                             f"{proc.stderr.strip()[-300:]}")
-
-    merged = _merge_defense_tables(out_dir)
-    if merged:
-        print(f"Done. Merged tables in {out_dir}: {', '.join(merged)}")
-    else:
-        print(f"Done. No result tables found under {out_dir}")
+def _run_phvr_annotation(out_dir, table_prefix, db_dir, diamond, hmmsearch):
+    phvr_faa = os.path.join(out_dir, f"{table_prefix}_pHVR.faa")
+    gene_ann = os.path.join(out_dir, f"{table_prefix}_gene_annotation.tsv")
+    if not os.path.exists(phvr_faa) or os.path.getsize(phvr_faa) == 0:
+        print("pHVR annotation: no pHVR proteins found, skipped")
+        return
+    db_dir = db_dir or annotation_mod.DEFAULT_DB_DIR
+    if not annotation_mod.db_ready(db_dir):
+        print("pHVR annotation: DB not found, skipped "
+              "(run 'imexscan install-db' first)", file=sys.stderr)
+        return
+    if shutil.which(diamond) is None:
+        print("pHVR annotation: 'diamond' not found, skipped "
+              "(install diamond or pass --diamond PATH)", file=sys.stderr)
+        return
+    ann = annotation_mod.annotate(db_dir, phvr_faa, diamond=diamond, hmmsearch=hmmsearch)
+    tables_mod.annotate_phvr(gene_ann, ann)
+    print(f"pHVR annotation: {len(ann)} pHVR protein(s) annotated "
+          f"(VFDB/CARD/DefenseFinder)")

@@ -1,3 +1,3 @@
-"""IMEXscan: mining filamentous (Inovirus) prophages from bacterial genomes."""
+"""IMEXscan: mining non-tailed prophages (Inovirus + DJR) from bacterial genomes."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
