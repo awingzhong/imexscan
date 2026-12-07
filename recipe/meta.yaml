@@ -8,9 +8,7 @@ package:
 
 source:
   url: https://github.com/{{ owner }}/{{ name }}/archive/refs/tags/v{{ version }}.tar.gz
-  # TODO: recompute sha256 from the v0.2.0 tag tarball after tagging + pushing
-  # (value below is the old v0.1.0 tarball checksum and is stale).
-  sha256: 6f52cc7e5f9131d7e8d21fab226a06c011fcacbcb287bdb2406b543b6d77c51b
+  sha256: 5b1def26bbb6f6e9a04919a1687f009263bd8e5bc4dd9226dfd3c4998d6fcfcf
 
 build:
   number: 0
