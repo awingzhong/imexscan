@@ -1,13 +1,13 @@
 <div align="center">
 
-# IMEXSCAN
+# IMEXscan
 
-</div>
 
 Identification and characterization of **I**ntegrative **M**obile **E**lements exploiting **X**er recombination (IMEXs)
 
 ![Version](https://img.shields.io/badge/version-0.2.0-527D89) ![Python](https://img.shields.io/badge/Python-%E2%89%A53.9-527D89) [![bioconda](https://img.shields.io/conda/vn/bioconda/imexscan?color=527D89)](https://bioconda.github.io/recipes/imexscan/README.html) [![DOI](https://img.shields.io/badge/DOI-10.1038%2Fs42003--025--09276--1-527D89)](https://doi.org/10.1038/s42003-025-09276-1)
 
+</div>
 
 
 IMEXscan is a bioinformatics tool designed to identify and characterize Xer-dependent inoviruses and double jelly-roll (DJR) prophages in bacterial genomes. By integrating **hallmark-gene detection** with **attachment-site evidence**, IMEXscan enables prophage boundary refinement, tandem array resolution, and targeted extraction of phage-encoded hypervariable regions (pHVRs).
