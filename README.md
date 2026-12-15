@@ -1,8 +1,12 @@
-## IMEXscan
+<div align="center">
+
+# IMEXSCAN
+
+</div>
 
 Identification and characterization of **I**ntegrative **M**obile **E**lements exploiting **X**er recombination (IMEXs)
 
-![Version](https://img.shields.io/badge/version-0.2.0-527D89) ![Python](https://img.shields.io/badge/Python-%E2%89%A53.9-527D89)
+![Version](https://img.shields.io/badge/version-0.2.0-527D89) ![Python](https://img.shields.io/badge/Python-%E2%89%A53.9-527D89) [![bioconda](https://img.shields.io/conda/vn/bioconda/imexscan?color=527D89)](https://bioconda.github.io/recipes/imexscan/README.html) [![DOI](https://img.shields.io/badge/DOI-10.1038%2Fs42003--025--09276--1-527D89)](https://doi.org/10.1038/s42003-025-09276-1)
 
 
 
@@ -12,29 +16,29 @@ IMEXscan is a bioinformatics tool designed to identify and characterize Xer-depe
 
 ## Table of contents
 
-- [Quick start](#quick-start)
-- [Background](#background)
-- [Workflow](#workflow)
-- [Installation](#installation)
-- [Input requirements](#input-requirements)
-- [Usage](#usage)
+- [🚀 Quick start](#-quick-start)
+- [🧬 Background](#-background)
+- [🔄 Workflow](#-workflow)
+- [📦 Installation](#-installation)
+- [📥 Input requirements](#-input-requirements)
+- [🔧 Usage](#-usage)
   - [Main options](#main-options)
   - [Prediction and classification criteria](#prediction-and-classification-criteria)
     - [Prophage classification](#prophage-classification)
     - [Boundary delineation & Quality assessment](#boundary-delineation--quality-assessment)
-- [Output](#output)
-- [Citation](#citation)
-- [Contact](#contact)
+- [📊 Output](#-output)
+- [📝 Citation](#-citation)
+- [📬 Contact](#-contact)
 
-## Quick start
+## 🚀 Quick start
 
-After [installation](#installation), run:
+After [installation](#-installation), run:
 
 ```bash
 imexscan run -i INPUT_DIR -o OUTPUT_DIR -t 16 --prefix TASK_PREFIX
 ```
 
-## Background
+## 🧬 Background
 
 ### What are IMEXs?
 
@@ -48,14 +52,14 @@ Accurate identification of IMEX prophages remains challenging, particularly when
 
 Phage-encoded hypervariable regions (pHVRs) are hotspots of genetic exchange and functional innovation. In certain inoviruses and DJR prophages, these regions occupy characteristic positions between conserved functional modules and frequently harbor accessory fitness genes. IMEXscan enables targeted extraction and optional functional annotation of pHVR-encoded proteins, facilitating studies of prophage-mediated host adaptation.
 
-## Workflow
+## 🔄 Workflow
 
 <p align="center">
   <img src="docs/IMEXscan_workflow.png" alt="IMEXscan workflow: hallmark-gene detection and dif-like motif scanning, prophage unit resolution, and pHVR extraction" width="900">
 </p>
 
 
-## Installation
+## 📦 Installation
 
 ### Install IMEXscan
 
@@ -87,7 +91,7 @@ imexscan install-db
 
 The databases are stored in `~/.cache/imexscan/db` by default. Database installation is **not required** for prophage identification or pHVR extraction.
 
-## Input requirements
+## 📥 Input requirements
 
 Complete or chromosome-level genome assemblies are **strongly recommended**, as contig breaks may disrupt prophage integrity or separate prophages from their attachment sites, resulting in incomplete boundary predictions or fragmented prophage calls.
 
@@ -95,9 +99,9 @@ IMEXscan accepts a directory of genome FASTA files (`.fa`, `.fasta`, or `.fna`),
 
 Genome identifiers are derived from filenames by removing the FASTA extension and optional `.gz` suffix. The resulting genome identifiers must be unique.
 
-## Usage
+## 🔧 Usage
 
-See the [quick start](#quick-start) for a basic run.
+See the [quick start](#-quick-start) for a basic run.
 
 By default, IMEXscan reports candidate Xer-dependent inoviruses and *dif*-type DJR prophages. To additionally report *int*-type DJR prophages, use `--include-int`.
 
@@ -150,7 +154,7 @@ Prophage predictions are assigned one of three quality labels:
 - **Incomplete:** ≥ 5 kb, with attachment-site evidence missing at one or both boundaries.
 - **Fragment:** < 5 kb, regardless of attachment-site evidence.
 
-## Output
+## 📊 Output
 
 IMEXscan generates the following primary outputs:
 
@@ -168,7 +172,7 @@ Intermediate files are retained in `tmp/` for inspection and troubleshooting.
 > Use a fresh output directory when changing input genomes, marker profiles, or detection parameters to avoid reusing outdated intermediate results.
 
 
-## Citation
+## 📝 Citation
 
 If you use IMEXscan in your research, please cite the following study, which provides the methodological foundation for IMEXscan:
 
@@ -177,7 +181,7 @@ https://doi.org/10.1038/s42003-025-09276-1
 
 Citation information for the dedicated IMEXscan publication will be added when available.
 
-## Contact
+## 📬 Contact
 
 For questions, bug reports, or feature requests, please open an [issue on GitHub](https://github.com/awingzhong/imexscan/issues) or contact:
 
