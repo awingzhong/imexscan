@@ -146,7 +146,7 @@ IMEXscan uses curated hallmark-gene profiles to identify prophage candidates and
 The figures illustrate representative genomic architectures based on [Ma and Zhang (2025)](https://doi.org/10.1038/s42003-025-09276-1). For the complete marker list, gene annotations, and profile identifiers, see [Marker profile reference](docs/marker_profiles.md).
 
 #### Boundary delineation & Quality assessment
-Prophage boundaries are determined using dif-like attachment sites or, for int-type DJR prophages, [flanking direct repeats](https://static-content.springer.com/esm/art%3A10.1038%2Fs42003-025-09276-1/MediaObjects/42003_2025_9276_MOESM7_ESM.zip). When suitable boundary evidence is missing, the prophage region is estimated from the hallmark-gene-containing core.
+Prophage boundaries are determined using dif-like attachment sites or, for int-type DJR prophages, flanking direct repeats. When suitable boundary evidence is missing, the prophage region is estimated from the hallmark-gene-containing core.
 
 Prophage predictions are assigned one of three quality labels:
 
@@ -169,7 +169,6 @@ IMEXscan generates the following primary outputs:
 
 Intermediate files are retained in `tmp/` for inspection and troubleshooting.
 
-> Use a fresh output directory when changing input genomes, marker profiles, or detection parameters to avoid reusing outdated intermediate results.
 
 
 ## 📝 Citation
