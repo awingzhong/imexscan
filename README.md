@@ -139,7 +139,7 @@ IMEXscan uses curated hallmark-gene profiles to identify prophage candidates and
 **Double jelly-roll (DJR) prophages**
 
 <p align="center">
-  <img src="docs/DJR_markers.png" alt="Representative genomic architectures and markers of DJR prophages" width="900">
+  <img src="docs/DJR_markers.png?v=2" alt="Representative genomic architectures and markers of DJR prophages" width="900">
 </p>
 
 
